@@ -1,0 +1,115 @@
+:root {
+  --ga-emerald: #1B4332;
+  --ga-emerald-dark: #122E22;
+  --ga-gold: #D4AF37;
+  --ga-gold-soft: #F3E8C8;
+  --ga-charcoal: #1C1B18;
+  --ga-parchment: #F7F4EC;
+}
+
+body {
+  background-color: var(--ga-parchment);
+  color: var(--ga-charcoal);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.ga-serif {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.4px;
+}
+
+.ga-sidebar {
+  width: 245px;
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--ga-emerald) 0%, var(--ga-emerald-dark) 100%);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.ga-brand {
+  border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+}
+
+.ga-brand-title {
+  color: var(--ga-gold);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.ga-nav .nav-link {
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+  margin-bottom: 4px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.94rem;
+}
+
+.ga-nav .nav-link:hover,
+.ga-nav .nav-link.active {
+  background-color: rgba(212, 175, 55, 0.18);
+  color: var(--ga-gold);
+  font-weight: 600;
+}
+
+.ga-topbar {
+  background: #fff;
+  border-bottom: 1px solid #e5e0d3;
+}
+
+.ga-card {
+  background: #fff;
+  border: 1px solid #e5e0d3;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(28, 27, 24, 0.04);
+}
+
+.ga-kpi-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #6c6a61;
+  font-weight: 600;
+}
+
+.ga-kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--ga-emerald);
+}
+
+.btn-ga {
+  background-color: var(--ga-emerald);
+  border-color: var(--ga-emerald);
+  color: #fff;
+}
+
+.btn-ga:hover {
+  background-color: var(--ga-emerald-dark);
+  border-color: var(--ga-emerald-dark);
+  color: var(--ga-gold);
+}
+
+.btn-ga-gold {
+  background-color: var(--ga-gold);
+  border-color: var(--ga-gold);
+  color: var(--ga-charcoal);
+  font-weight: 600;
+}
+
+.ga-login-bg {
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #245741 0%, var(--ga-emerald-dark) 65%, #0D2018 100%);
+}
+
+@media print {
+  .no-print, .ga-sidebar, .ga-topbar {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  .ga-card {
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

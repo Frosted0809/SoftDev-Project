@@ -1,0 +1,13 @@
+# Local secrets (database credentials and Gemini API key)
+api/config.local.php
+
+# Python / ML virtual environment and cache
+ml/.venv/
+ml/__pycache__/
+*.pyc
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
