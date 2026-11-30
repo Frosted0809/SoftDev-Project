@@ -13,7 +13,7 @@ return [
     ],
     'gemini' => [
         'api_key' => 'YOUR_GEMINI_API_KEY_HERE',
-        'model'   => 'gemini-2.5-flash',
+        'model'   => 'gemini-3.5-flash-lite', // Replaces deprecated gemini-2.5-flash effective Dec 1, 2026
     ],
     'app' => [
         'token_ttl_hours' => 24,

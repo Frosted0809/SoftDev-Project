@@ -2,14 +2,27 @@ package com.plv.grimwald;
 
 import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -35,6 +48,13 @@ public class MainActivity extends AppCompatActivity {
     private EditText etHistorySearch;
     private Button btnFilterDate;
     private String selectedFilterDate = "";
+
+    // Assistant chat views
+    private ScrollView svChatMessages;
+    private LinearLayout llChatMessages;
+    private TextView tvChatTyping;
+    private EditText etChatInput;
+    private Button btnSendChat, btnQuickOverdue, btnQuickStock, btnQuickPolicy;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,6 +97,33 @@ public class MainActivity extends AppCompatActivity {
         btnFilterDate.setOnClickListener(v -> pickFilterDate());
         findViewById(R.id.btnHistorySearch).setOnClickListener(v -> loadHistory());
 
+        // Assistant Chat
+        svChatMessages = findViewById(R.id.svChatMessages);
+        llChatMessages = findViewById(R.id.llChatMessages);
+        tvChatTyping = findViewById(R.id.tvChatTyping);
+        etChatInput = findViewById(R.id.etChatInput);
+        btnSendChat = findViewById(R.id.btnSendChat);
+        btnQuickOverdue = findViewById(R.id.btnQuickOverdue);
+        btnQuickStock = findViewById(R.id.btnQuickStock);
+        btnQuickPolicy = findViewById(R.id.btnQuickPolicy);
+
+        appendAssistantBubble(
+                "Hello! Ask me about overdue rentals, available costumes/curios, daily rates, or rental policies.",
+                null
+        );
+
+        btnSendChat.setOnClickListener(v -> sendChatQuestion(etChatInput.getText().toString()));
+        etChatInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                sendChatQuestion(etChatInput.getText().toString());
+                return true;
+            }
+            return false;
+        });
+        btnQuickOverdue.setOnClickListener(v -> sendChatQuestion("Which rentals are currently overdue?"));
+        btnQuickStock.setOnClickListener(v -> sendChatQuestion("Which costumes or curios are low in stock?"));
+        btnQuickPolicy.setOnClickListener(v -> sendChatQuestion("What is the late fee policy?"));
+
         // Account
         ((TextView) findViewById(R.id.tvAccountName)).setText(session.getFullName());
         ((TextView) findViewById(R.id.tvAccountMeta)).setText(session.getUsername() + " • " + session.getRole());
@@ -99,11 +146,59 @@ public class MainActivity extends AppCompatActivity {
                 loadHistory();
             } else if (id == R.id.nav_chat) {
                 tvTopTitle.setText("Assistant");
+                scrollChatToBottom();
             } else if (id == R.id.nav_account) {
                 tvTopTitle.setText("Account");
             }
             return true;
         });
+
+        // Android 15 (targetSdk 35) edge-to-edge insets: keep top bar below status bar
+        // and prevent gesture nav bar / soft keyboard from overlapping bottom controls
+        WindowInsetsControllerCompat insetsController =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (insetsController != null) {
+            insetsController.setAppearanceLightStatusBars(false);
+        }
+
+        View mainRoot = findViewById(R.id.mainRoot);
+        View topAppBar = findViewById(R.id.topAppBar);
+        final int baseTopPadding = topAppBar.getPaddingTop();
+        final int baseBottomPadding = nav.getPaddingBottom();
+
+        ViewCompat.setOnApplyWindowInsetsListener(mainRoot, (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+
+            // Extend dark emerald header smoothly behind status bar while pushing title below it
+            topAppBar.setPadding(
+                    topAppBar.getPaddingLeft(),
+                    baseTopPadding + systemBars.top,
+                    topAppBar.getPaddingRight(),
+                    topAppBar.getPaddingBottom()
+            );
+
+            // Hide bottom nav and lift content above IME when keyboard is open;
+            // otherwise restore bottom nav with gesture bar clearance
+            if (ime.bottom > 0) {
+                nav.setVisibility(View.GONE);
+                v.setPadding(systemBars.left, 0, systemBars.right, ime.bottom);
+                if (tabChat.getVisibility() == View.VISIBLE) {
+                    scrollChatToBottom();
+                }
+            } else {
+                nav.setVisibility(View.VISIBLE);
+                v.setPadding(systemBars.left, 0, systemBars.right, 0);
+                nav.setPadding(
+                        nav.getPaddingLeft(),
+                        nav.getPaddingTop(),
+                        nav.getPaddingRight(),
+                        baseBottomPadding + systemBars.bottom
+                );
+            }
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(mainRoot);
     }
 
     @Override
@@ -180,6 +275,205 @@ public class MainActivity extends AppCompatActivity {
         Intent i = new Intent(this, RentalDetailActivity.class);
         i.putExtra("rental_id", r.id);
         startActivity(i);
+    }
+
+    // ---------- Phase 7: Grimwald Assistant Chat ----------
+
+    private void sendChatQuestion(String rawQuestion) {
+        if (!btnSendChat.isEnabled()) {
+            return;
+        }
+        String question = rawQuestion == null ? "" : rawQuestion.trim();
+        if (question.isEmpty()) {
+            Toast.makeText(this, "Please type a question first.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        appendUserBubble(question);
+        etChatInput.setText("");
+        setChatSending(true);
+        scrollChatToBottom();
+
+        ApiClient.getService(this).askAssistant(new Models.ChatRequest(question))
+                .enqueue(new Callback<Models.ApiResponse<Models.ChatResponse>>() {
+                    @Override
+                    public void onResponse(Call<Models.ApiResponse<Models.ChatResponse>> call,
+                                           Response<Models.ApiResponse<Models.ChatResponse>> resp) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        setChatSending(false);
+
+                        if (resp.code() == 401 || resp.code() == 403) {
+                            session.clear();
+                            goToLogin();
+                            return;
+                        }
+
+                        Models.ApiResponse<Models.ChatResponse> body = resp.body();
+                        if (resp.isSuccessful() && body != null && body.success && body.data != null) {
+                            String answer = body.data.answer != null && !body.data.answer.trim().isEmpty()
+                                    ? body.data.answer.trim()
+                                    : "No answer returned.";
+                            String caption = "gemini".equalsIgnoreCase(body.data.source)
+                                    ? "Gemini AI"
+                                    : "SQL Fallback";
+                            appendAssistantBubble(answer, caption);
+                        } else {
+                            String errMsg = (resp.isSuccessful() && body != null
+                                    && body.message != null && !body.message.isEmpty())
+                                    ? body.message
+                                    : ApiClient.parseError(resp);
+                            appendErrorBubble(errMsg);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<Models.ApiResponse<Models.ChatResponse>> call, Throwable t) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        setChatSending(false);
+                        appendErrorBubble("Unable to reach Grimwald Assistant. Check USB/Wi-Fi connection.");
+                    }
+                });
+    }
+
+    private void setChatSending(boolean sending) {
+        btnSendChat.setEnabled(!sending);
+        btnQuickOverdue.setEnabled(!sending);
+        btnQuickStock.setEnabled(!sending);
+        btnQuickPolicy.setEnabled(!sending);
+        tvChatTyping.setVisibility(sending ? View.VISIBLE : View.GONE);
+    }
+
+    private void appendUserBubble(String message) {
+        LinearLayout bubble = createBubbleBox(
+                ContextCompat.getColor(this, R.color.ga_emerald),
+                0,
+                Gravity.END
+        );
+
+        int maxBubbleTextWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.78f);
+
+        TextView tvMessage = new TextView(this);
+        tvMessage.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+        tvMessage.setMaxWidth(maxBubbleTextWidth);
+        tvMessage.setLineSpacing(dp(2), 1.0f);
+        tvMessage.setText(message);
+        tvMessage.setTextColor(Color.WHITE);
+        tvMessage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        bubble.addView(tvMessage);
+
+        llChatMessages.addView(bubble);
+        scrollChatToBottom();
+    }
+
+    private void appendAssistantBubble(String message, String caption) {
+        LinearLayout bubble = createBubbleBox(
+                ContextCompat.getColor(this, R.color.white),
+                Color.parseColor("#E0DDD3"),
+                Gravity.START
+        );
+
+        int maxBubbleTextWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.78f);
+
+        TextView tvMessage = new TextView(this);
+        tvMessage.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+        tvMessage.setMaxWidth(maxBubbleTextWidth);
+        tvMessage.setLineSpacing(dp(2), 1.0f);
+        tvMessage.setText(message);
+        tvMessage.setTextColor(ContextCompat.getColor(this, R.color.ga_charcoal));
+        tvMessage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        bubble.addView(tvMessage);
+
+        if (caption != null && !caption.isEmpty()) {
+            TextView tvCaption = new TextView(this);
+            tvCaption.setText(caption);
+            tvCaption.setTextColor(Color.parseColor("#6B7280"));
+            tvCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            LinearLayout.LayoutParams capParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            capParams.topMargin = dp(4);
+            tvCaption.setLayoutParams(capParams);
+            bubble.addView(tvCaption);
+        }
+
+        llChatMessages.addView(bubble);
+        scrollChatToBottom();
+    }
+
+    private void appendErrorBubble(String notice) {
+        LinearLayout bubble = createBubbleBox(
+                Color.parseColor("#FDECEC"),
+                Color.parseColor("#E5A1A1"),
+                Gravity.START
+        );
+
+        int maxBubbleTextWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.78f);
+
+        TextView tvNotice = new TextView(this);
+        tvNotice.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+        tvNotice.setMaxWidth(maxBubbleTextWidth);
+        tvNotice.setLineSpacing(dp(2), 1.0f);
+        tvNotice.setText(notice);
+        tvNotice.setTextColor(ContextCompat.getColor(this, R.color.ga_danger));
+        tvNotice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        bubble.addView(tvNotice);
+
+        llChatMessages.addView(bubble);
+        scrollChatToBottom();
+    }
+
+    private LinearLayout createBubbleBox(int fillColor, int strokeColor, int gravity) {
+        LinearLayout bubble = new LinearLayout(this);
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(fillColor);
+        bg.setCornerRadius(dp(14));
+        if (strokeColor != 0) {
+            bg.setStroke(dp(1), strokeColor);
+        }
+        bubble.setBackground(bg);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        params.gravity = gravity;
+        params.bottomMargin = dp(10);
+        if (gravity == Gravity.END) {
+            params.leftMargin = dp(48);
+        } else {
+            params.rightMargin = dp(48);
+        }
+        bubble.setLayoutParams(params);
+        return bubble;
+    }
+
+    private void scrollChatToBottom() {
+        svChatMessages.post(() -> svChatMessages.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                value,
+                getResources().getDisplayMetrics()
+        ));
     }
 
     private void performLogout() {

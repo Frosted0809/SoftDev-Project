@@ -2,10 +2,14 @@ package com.plv.grimwald;
 
 import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -33,7 +37,7 @@ public class NewRentalActivity extends AppCompatActivity {
     private Spinner spPatron, spItem;
     private EditText etVenue, etQty, etCash, etRemarks;
     private Button btnDueDate, btnSave;
-    private TextView tvError, tvDaysLabel, tvLiveTotal, tvLiveChange;
+    private TextView tvRiskChip, tvError, tvDaysLabel, tvLiveTotal, tvLiveChange;
     private LinearLayout llLines;
 
     private final List<Models.Patron> patrons = new ArrayList<>();
@@ -43,6 +47,12 @@ public class NewRentalActivity extends AppCompatActivity {
     private String dueDateStr = "";
     private int rentalDays = 1;
     private double computedTotal = 0.0;
+
+    // Phase 6: live ML late-return risk state (debounced + cancellable)
+    private Double currentLateRisk = null;
+    private final Handler riskHandler = new Handler(Looper.getMainLooper());
+    private Runnable riskRunnable;
+    private Call<Models.ApiResponse<Models.RiskData>> activeRiskCall;
 
     static class SelectedLine {
         Models.CatalogItem item;
@@ -63,11 +73,24 @@ public class NewRentalActivity extends AppCompatActivity {
         etRemarks = findViewById(R.id.etRemarks);
         btnDueDate = findViewById(R.id.btnPickDueDate);
         btnSave = findViewById(R.id.btnSaveRental);
+        tvRiskChip = findViewById(R.id.tvRiskChip);
         tvError = findViewById(R.id.tvFormError);
         tvDaysLabel = findViewById(R.id.tvDaysLabel);
         tvLiveTotal = findViewById(R.id.tvLiveTotal);
         tvLiveChange = findViewById(R.id.tvLiveChange);
         llLines = findViewById(R.id.llLinesContainer);
+
+        spPatron.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                scheduleRiskRefresh();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                scheduleRiskRefresh();
+            }
+        });
 
         // Default due date = tomorrow (1 day)
         Calendar tomorrow = Calendar.getInstance();
@@ -137,6 +160,7 @@ public class NewRentalActivity extends AppCompatActivity {
         long diff = (due.getTimeInMillis() - today.getTimeInMillis()) / (1000L * 60 * 60 * 24);
         rentalDays = (int) Math.max(1, diff);
         updateTotals();
+        scheduleRiskRefresh();
     }
 
     private void addSelectedLine() {
@@ -205,6 +229,7 @@ public class NewRentalActivity extends AppCompatActivity {
             llLines.addView(row);
         }
         updateTotals();
+        scheduleRiskRefresh();
     }
 
     private void updateTotals() {
@@ -255,6 +280,7 @@ public class NewRentalActivity extends AppCompatActivity {
         req.event_venue = venue;
         req.cash_tendered = cash;
         req.remarks = etRemarks.getText().toString().trim();
+        req.late_risk = currentLateRisk;
         req.items = new ArrayList<>();
         for (SelectedLine l : selectedLines) {
             req.items.add(new Models.ItemQty(l.item.id, l.qty));
@@ -276,6 +302,9 @@ public class NewRentalActivity extends AppCompatActivity {
                     sb.append("Patron:   ").append(d.patron_name).append("\n");
                     sb.append("Venue:    ").append(d.event_venue).append("\n");
                     sb.append("Due Date: ").append(d.due_date).append(" (").append(d.rental_days).append("d)\n");
+                    if (req.late_risk != null) {
+                        sb.append(String.format(Locale.US, "Risk Score: %.1f%%\n", req.late_risk));
+                    }
                     sb.append("--------------------------------\n");
                     if (d.items != null) {
                         for (Models.RentalLine line : d.items) {
@@ -308,5 +337,120 @@ public class NewRentalActivity extends AppCompatActivity {
     private void showError(String msg) {
         tvError.setText(msg);
         tvError.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Debounces live ML late-return risk scoring (400ms) and cancels any
+     * superseded in-flight request so the chip always reflects current form state.
+     * Failures never block saving the rental.
+     */
+    private void scheduleRiskRefresh() {
+        if (riskRunnable != null) {
+            riskHandler.removeCallbacks(riskRunnable);
+            riskRunnable = null;
+        }
+        if (activeRiskCall != null) {
+            activeRiskCall.cancel();
+            activeRiskCall = null;
+        }
+
+        if (patrons.isEmpty() || spPatron.getSelectedItem() == null || selectedLines.isEmpty() || dueDateStr.isEmpty()) {
+            currentLateRisk = null;
+            setRiskChip("Late-Return Risk: Add items to score", "#ECEFF1", "#455A64");
+            return;
+        }
+
+        currentLateRisk = null;
+        setRiskChip("Late-Return Risk: Calculating...", "#ECEFF1", "#455A64");
+
+        riskRunnable = () -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (patrons.isEmpty() || spPatron.getSelectedItem() == null || selectedLines.isEmpty() || dueDateStr.isEmpty()) {
+                currentLateRisk = null;
+                setRiskChip("Late-Return Risk: Add items to score", "#ECEFF1", "#455A64");
+                return;
+            }
+
+            Models.RiskRequest req = new Models.RiskRequest();
+            req.patron_id = ((Models.Patron) spPatron.getSelectedItem()).id;
+            req.due_date = dueDateStr;
+            req.items = new ArrayList<>();
+            for (SelectedLine l : selectedLines) {
+                req.items.add(new Models.ItemQty(l.item.id, l.qty));
+            }
+
+            final Call<Models.ApiResponse<Models.RiskData>> call = ApiClient.getService(NewRentalActivity.this).predictRisk(req);
+            activeRiskCall = call;
+            call.enqueue(new Callback<Models.ApiResponse<Models.RiskData>>() {
+                @Override
+                public void onResponse(Call<Models.ApiResponse<Models.RiskData>> c,
+                                       Response<Models.ApiResponse<Models.RiskData>> resp) {
+                    if (c.isCanceled() || c != activeRiskCall) {
+                        return;
+                    }
+                    activeRiskCall = null;
+
+                    if (resp.isSuccessful() && resp.body() != null && resp.body().success
+                            && resp.body().data != null && resp.body().data.available
+                            && resp.body().data.score != null) {
+                        double score = resp.body().data.score;
+                        String band = resp.body().data.band;
+                        if (band == null || band.trim().isEmpty()) {
+                            band = score >= 65.0 ? "High" : (score >= 35.0 ? "Medium" : "Low");
+                        }
+                        currentLateRisk = score;
+
+                        String bgHex;
+                        String fgHex;
+                        if ("High".equalsIgnoreCase(band) || score >= 65.0) {
+                            bgHex = "#FDECEA";
+                            fgHex = "#C62828";
+                        } else if ("Medium".equalsIgnoreCase(band) || score >= 35.0) {
+                            bgHex = "#FFF8E1";
+                            fgHex = "#9A6700";
+                        } else {
+                            bgHex = "#E8F5E9";
+                            fgHex = "#1B4332";
+                        }
+                        setRiskChip(String.format(Locale.US, "Late-Return Risk: %s (%.1f%%)", band, score), bgHex, fgHex);
+                    } else {
+                        currentLateRisk = null;
+                        setRiskChip("Late-Return Risk: N/A", "#ECEFF1", "#455A64");
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<Models.ApiResponse<Models.RiskData>> c, Throwable t) {
+                    if (c.isCanceled() || c != activeRiskCall) {
+                        return;
+                    }
+                    activeRiskCall = null;
+                    currentLateRisk = null;
+                    setRiskChip("Late-Return Risk: N/A", "#ECEFF1", "#455A64");
+                }
+            });
+        };
+        riskHandler.postDelayed(riskRunnable, 400);
+    }
+
+    private void setRiskChip(String text, String bgHex, String textHex) {
+        tvRiskChip.setText(text);
+        tvRiskChip.setBackgroundColor(Color.parseColor(bgHex));
+        tvRiskChip.setTextColor(Color.parseColor(textHex));
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (riskRunnable != null) {
+            riskHandler.removeCallbacks(riskRunnable);
+            riskRunnable = null;
+        }
+        if (activeRiskCall != null) {
+            activeRiskCall.cancel();
+            activeRiskCall = null;
+        }
+        super.onDestroy();
     }
 }

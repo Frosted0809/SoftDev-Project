@@ -38,4 +38,10 @@ public interface ApiService {
 
     @POST("rentals/return.php")
     Call<Models.ApiResponse<Models.ReturnResult>> processReturn(@Body Models.ReturnRequest body);
+
+    @POST("ml/risk.php")
+    Call<Models.ApiResponse<Models.RiskData>> predictRisk(@Body Models.RiskRequest body);
+
+    @POST("chat/ask.php")
+    Call<Models.ApiResponse<Models.ChatResponse>> askAssistant(@Body Models.ChatRequest body);
 }

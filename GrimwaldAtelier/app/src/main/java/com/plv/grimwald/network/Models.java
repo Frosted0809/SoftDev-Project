@@ -156,4 +156,30 @@ public class Models {
         public double late_fee_change;
         public String status;
     }
+
+    public static class RiskRequest {
+        public int patron_id;
+        public String due_date;
+        public List<ItemQty> items;
+    }
+
+    public static class RiskData {
+        public boolean available;
+        public Double score;
+        public String band;
+    }
+
+    public static class ChatRequest {
+        public String question;
+
+        public ChatRequest(String question) {
+            this.question = question;
+        }
+    }
+
+    public static class ChatResponse {
+        public String answer;
+        public String source;
+        public String intent;
+    }
 }
