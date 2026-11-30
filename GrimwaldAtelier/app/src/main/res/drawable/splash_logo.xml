@@ -1,0 +1,67 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+
+    <!-- Outer Shield Crest -->
+    <path
+        android:fillColor="#1B4332"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="4"
+        android:pathData="M60,8 L104,24 L104,60 C104,88 84,105 60,114 C36,105 16,88 16,60 L16,24 Z" />
+
+    <!-- Inner Gold Trim -->
+    <path
+        android:fillColor="#122E22"
+        android:strokeColor="#D4AF37"
+        android:strokeAlpha="0.75"
+        android:strokeWidth="1.5"
+        android:pathData="M60,16 L96,29 L96,59 C96,82 79,97 60,105 C41,97 24,82 24,59 L24,29 Z" />
+
+    <!-- Lantern Hanging Ring -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.5"
+        android:pathData="M60,25.5 A4.5,4.5 0 1,0 60,34.5 A4.5,4.5 0 1,0 60,25.5 Z" />
+
+    <!-- Lantern Cap -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M46,42 L60,34 L74,42 Z" />
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M44,42 L76,42 L76,46 L44,46 Z" />
+
+    <!-- Lantern Glass Body -->
+    <path
+        android:fillColor="#1C1B18"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.5"
+        android:pathData="M48,46 L72,46 L72,74 L48,74 Z" />
+
+    <!-- Glowing Flame -->
+    <path
+        android:fillColor="#F3C64F"
+        android:pathData="M60,51 C65,57 66,64 60,69 C54,64 55,57 60,51 Z" />
+    <path
+        android:fillColor="#FFF4CC"
+        android:pathData="M60,57 C62.5,60.5 63,64 60,67 C57,64 57.5,60.5 60,57 Z" />
+
+    <!-- Lantern Base -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M44,74 L76,74 L76,79 L44,79 Z" />
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M50,79 L70,79 L66,84 L54,84 Z" />
+
+    <!-- Decorative Stars -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M35,54 L37,58 L41,60 L37,62 L35,66 L33,62 L29,60 L33,58 Z" />
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M85,54 L87,58 L91,60 L87,62 L85,66 L83,62 L79,60 L83,58 Z" />
+</vector>

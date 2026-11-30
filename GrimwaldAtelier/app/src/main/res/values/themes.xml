@@ -1,0 +1,17 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme -->
+    <style name="Theme.Grimwald" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ga_emerald</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/ga_gold</item>
+        <item name="colorOnSecondary">@color/ga_charcoal</item>
+        <item name="android:statusBarColor">@color/ga_emerald_dark</item>
+    </style>
+
+    <!-- Android 12+ System Splash Theme (core-splashscreen) -->
+    <style name="Theme.Grimwald.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ga_emerald_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Grimwald</item>
+    </style>
+</resources>

@@ -1,0 +1,86 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body.ga-splash-body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, #245741 0%, #1B4332 45%, #122E22 100%);
+  color: #F7F4EC;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.ga-splash-card {
+  text-align: center;
+  padding: 2rem;
+  animation: gaFadeScale 0.85s ease-out forwards;
+}
+
+.ga-splash-logo {
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 1.25rem;
+  display: block;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.35));
+}
+
+.ga-splash-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #D4AF37;
+  margin-bottom: 0.4rem;
+}
+
+.ga-splash-tagline {
+  font-size: 0.95rem;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: rgba(247, 244, 236, 0.85);
+  margin-bottom: 1.75rem;
+}
+
+.ga-progress-track {
+  width: 220px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  margin: 0 auto 1rem;
+  overflow: hidden;
+}
+
+.ga-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #D4AF37, #F3E8C8);
+  border-radius: 999px;
+  animation: gaLoadBar 2s linear forwards;
+}
+
+.ga-skip-hint {
+  font-size: 0.78rem;
+  color: rgba(247, 244, 236, 0.55);
+}
+
+@keyframes gaFadeScale {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes gaLoadBar {
+  from { width: 0%; }
+  to   { width: 100%; }
+}

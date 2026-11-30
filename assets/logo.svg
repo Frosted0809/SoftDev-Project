@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Grimwald Atelier Crest">
+  
+  <path d="M60 8 L104 24 V60 C104 88 84 105 60 114 C36 105 16 88 16 60 V24 Z" fill="#1B4332" stroke="#D4AF37" stroke-width="4" />
+  
+  <path d="M60 16 L96 29 V59 C96 82 79 97 60 105 C41 97 24 82 24 59 V29 Z" fill="#122E22" stroke="#D4AF37" stroke-width="1.5" stroke-opacity="0.75" />
+  
+  <circle cx="60" cy="30" r="4.5" fill="none" stroke="#D4AF37" stroke-width="2.5" />
+  
+  <path d="M46 42 L60 34 L74 42 Z" fill="#D4AF37" />
+  <rect x="44" y="42" width="32" height="4" rx="1.5" fill="#D4AF37" />
+  
+  <rect x="48" y="46" width="24" height="28" rx="3" fill="#1C1B18" stroke="#D4AF37" stroke-width="2.5" />
+  
+  <path d="M60 51 C65 57 66 64 60 69 C54 64 55 57 60 51 Z" fill="#F3C64F" />
+  <path d="M60 57 C62.5 60.5 63 64 60 67 C57 64 57.5 60.5 60 57 Z" fill="#FFF4CC" />
+  
+  <rect x="44" y="74" width="32" height="5" rx="1.5" fill="#D4AF37" />
+  <path d="M50 79 H70 L66 84 H54 Z" fill="#D4AF37" />
+  
+  <path d="M35 54 L37 58 L41 60 L37 62 L35 66 L33 62 L29 60 L33 58 Z" fill="#D4AF37" />
+  <path d="M85 54 L87 58 L91 60 L87 62 L85 66 L83 62 L79 60 L83 58 Z" fill="#D4AF37" />
+</svg>

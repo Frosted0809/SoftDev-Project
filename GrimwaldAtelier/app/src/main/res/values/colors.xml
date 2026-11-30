@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ga_emerald">#1B4332</color>
+    <color name="ga_emerald_dark">#122E22</color>
+    <color name="ga_gold">#D4AF37</color>
+    <color name="ga_gold_soft">#F3E8C8</color>
+    <color name="ga_charcoal">#1C1B18</color>
+    <color name="ga_parchment">#F7F4EC</color>
+    <color name="white">#FFFFFF</color>
+    <color name="ga_danger">#C62828</color>
+</resources>

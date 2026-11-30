@@ -48,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <title>Admin Login — Grimwald Atelier</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="../assets/admin.css" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
 </head>
 <body class="ga-login-bg d-flex align-items-center justify-content-center p-3">
   <div class="card shadow-lg border-0" style="max-width: 410px; width: 100%; border-radius: 12px;">
