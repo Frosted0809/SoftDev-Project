@@ -6,6 +6,12 @@
         <item name="colorSecondary">@color/ga_gold</item>
         <item name="colorOnSecondary">@color/ga_charcoal</item>
         <item name="android:statusBarColor">@color/ga_emerald_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Soft gold pill behind active BottomNavigationView icon -->
+    <style name="Widget.Grimwald.BottomNav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/ga_gold_soft</item>
     </style>
 
     <!-- Android 12+ System Splash Theme (core-splashscreen) -->

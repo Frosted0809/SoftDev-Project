@@ -162,10 +162,226 @@ function render_header(string $title, string $activeNav, array $admin): void
 
 function render_footer(): void
 {
+    $showAssistant = !empty($_SESSION['user_id']);
     ?>
     </main>
   </div>
 </div>
+
+<?php if ($showAssistant): ?>
+<div class="no-print" id="gaAssistantRoot">
+  <button
+    type="button"
+    id="gaChatFab"
+    class="ga-chat-fab"
+    aria-expanded="false"
+    aria-controls="gaChatPanel"
+  >
+    <span class="ga-chat-fab-dot" aria-hidden="true"></span>
+    <span>Grimwald Assistant</span>
+  </button>
+
+  <section
+    id="gaChatPanel"
+    class="ga-chat-panel"
+    role="dialog"
+    aria-label="Grimwald Assistant"
+    aria-hidden="true"
+  >
+    <header class="ga-chat-header">
+      <div>
+        <div class="ga-chat-title ga-serif">Grimwald Assistant</div>
+        <div class="ga-chat-subtitle">Live Atelier Operations &amp; Policy Helper</div>
+      </div>
+      <button
+        type="button"
+        id="gaChatClose"
+        class="ga-chat-close"
+        aria-label="Close Grimwald Assistant"
+      >&times;</button>
+    </header>
+
+    <div id="gaChatMessages" class="ga-chat-messages" aria-live="polite">
+      <div class="ga-chat-msg ga-chat-msg-bot">
+        <div class="ga-chat-bubble">Welcome to Grimwald Atelier. Ask me about overdue rentals, low stock, revenue summaries, ML risk insights, patron history, or store policies.</div>
+      </div>
+    </div>
+
+    <div class="ga-chat-chips" aria-label="Quick prompts">
+      <button type="button" class="ga-chat-chip" data-prompt="Overdue rentals?">Overdue rentals?</button>
+      <button type="button" class="ga-chat-chip" data-prompt="Low stock items?">Low stock items?</button>
+      <button type="button" class="ga-chat-chip" data-prompt="Today's revenue?">Today's revenue?</button>
+      <button type="button" class="ga-chat-chip" data-prompt="High-risk rentals?">High-risk rentals?</button>
+    </div>
+
+    <form id="gaChatForm" class="ga-chat-form" autocomplete="off">
+      <input
+        type="text"
+        id="gaChatInput"
+        class="form-control form-control-sm"
+        maxlength="400"
+        placeholder="Ask about rentals, stock, revenue..."
+        aria-label="Ask Grimwald Assistant"
+        required
+      >
+      <button type="submit" id="gaChatSend" class="btn btn-ga btn-sm px-3">Send</button>
+    </form>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const fab = document.getElementById('gaChatFab');
+  const panel = document.getElementById('gaChatPanel');
+  const closeBtn = document.getElementById('gaChatClose');
+  const messagesEl = document.getElementById('gaChatMessages');
+  const form = document.getElementById('gaChatForm');
+  const input = document.getElementById('gaChatInput');
+  const sendBtn = document.getElementById('gaChatSend');
+  const chips = document.querySelectorAll('.ga-chat-chip');
+
+  if (!fab || !panel || !messagesEl || !form || !input || !sendBtn) {
+    return;
+  }
+
+  let isSending = false;
+
+  function setPanelOpen(open) {
+    panel.classList.toggle('is-open', open);
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      input.focus();
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+  }
+
+  function appendMessage(role, text, badgeInfo) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'ga-chat-msg ga-chat-msg-' + role;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'ga-chat-bubble';
+    bubble.textContent = text;
+    wrapper.appendChild(bubble);
+
+    if (badgeInfo && badgeInfo.label) {
+      const badge = document.createElement('span');
+      badge.className = 'ga-chat-badge ' + (badgeInfo.className || '');
+      badge.textContent = badgeInfo.label;
+      wrapper.appendChild(badge);
+    }
+
+    messagesEl.appendChild(wrapper);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return wrapper;
+  }
+
+  function setBusy(busy) {
+    isSending = busy;
+    input.disabled = busy;
+    sendBtn.disabled = busy;
+    sendBtn.textContent = busy ? '...' : 'Send';
+    chips.forEach(function (chip) {
+      chip.disabled = busy;
+    });
+  }
+
+  async function askQuestion(rawText) {
+    const question = String(rawText || '').trim();
+    if (!question || isSending) {
+      return;
+    }
+
+    appendMessage('user', question);
+    input.value = '';
+    setBusy(true);
+
+    const thinkingNode = appendMessage('bot', 'Consulting Grimwald records...');
+
+    try {
+      const response = await fetch('../api/chat/ask.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ question: question })
+      });
+
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (parseErr) {
+        payload = null;
+      }
+
+      thinkingNode.remove();
+
+      if (response.status === 429) {
+        const msg = (payload && payload.message) ? payload.message : 'Too many requests. Please wait a minute before asking again.';
+        appendMessage('error', msg);
+        return;
+      }
+
+      if (response.status === 401) {
+        appendMessage('error', 'Your session has expired. Please reload and log in again.');
+        return;
+      }
+
+      if (!response.ok || !payload || !payload.success || !payload.data) {
+        const errMsg = (payload && payload.message) ? payload.message : 'Unable to reach Grimwald Assistant right now.';
+        appendMessage('error', errMsg);
+        return;
+      }
+
+      const answer = String(payload.data.answer || 'No response received.');
+      const source = payload.data.source === 'gemini' ? 'gemini' : 'fallback';
+      const badgeInfo = source === 'gemini'
+        ? { label: 'Gemini AI', className: 'ga-chat-badge-gemini' }
+        : { label: 'SQL Fallback', className: 'ga-chat-badge-fallback' };
+
+      appendMessage('bot', answer, badgeInfo);
+    } catch (networkErr) {
+      thinkingNode.remove();
+      appendMessage('error', 'Connection error. Please verify the local server is running and try again.');
+    } finally {
+      setBusy(false);
+      input.focus();
+    }
+  }
+
+  fab.addEventListener('click', function () {
+    setPanelOpen(!panel.classList.contains('is-open'));
+  });
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', function () {
+      setPanelOpen(false);
+    });
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && panel.classList.contains('is-open')) {
+      setPanelOpen(false);
+    }
+  });
+
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      const promptText = chip.getAttribute('data-prompt') || chip.textContent;
+      askQuestion(promptText);
+    });
+  });
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    askQuestion(input.value);
+  });
+})();
+</script>
+<?php endif; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
